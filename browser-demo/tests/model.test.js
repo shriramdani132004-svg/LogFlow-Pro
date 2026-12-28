@@ -1,0 +1,6 @@
+import{test}from'node:test';import assert from'node:assert/strict';import fs from'node:fs';import{score,rng,generate,filter,summary,csv}from'../dist/model.js';
+const f=JSON.parse(fs.readFileSync(new URL('../dist/forest.json',import.meta.url)));
+test('browser inference matches scikit-learn decision function',()=>{for(const x of f.fixtures){const [latency,status,level]=x.input;assert.ok(Math.abs(score(f,{latency,status,level})-x.decision)<1e-9,JSON.stringify(x))}});
+test('synthetic rows are valid and reproducible',()=>{let a=generate(rng(42),f,1,1),b=generate(rng(42),f,1,1);assert.deepEqual(a,b);assert.ok(a.latency>=0&&typeof a.anomaly==='boolean')});
+test('rolling metrics reconcile with selected logs',()=>{let r=rng(9),events=Array.from({length:300},(_,i)=>generate(r,f,i,1));let s=summary(events);assert.equal(s.total,300);assert.equal(s.anomalies,events.filter(x=>x.anomaly).length);assert.equal(s.errors,events.filter(x=>x.status>=500).length);assert.ok(s.p95>=s.mean);assert.equal(filter(events,'','auth').length,events.filter(e=>e.service==='auth').length)});
+test('filter and csv respect anomaly condition',()=>{let r=rng(12),events=Array.from({length:300},(_,i)=>generate(r,f,i,1));let selected=filter(events,'','all','all',true);assert.ok(selected.every(x=>x.anomaly));assert.equal(csv(selected).split('\n').length,selected.length+1)});
